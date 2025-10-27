@@ -1,0 +1,222 @@
+<!doctype html>
+
+<html lang="uz">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Oddiy Kalkulyator — Amaliy mashg'ulot</title>
+  <style>
+    :root{
+      --bg:#0f1724; /* deep navy */
+      --card:#0b1220;
+      --accent:#7dd3fc; /* cyan */
+      --muted:#94a3b8;
+      --btn:#1f2937;
+      --danger:#fb7185;
+      --glass: rgba(255,255,255,0.04);
+      --radius:14px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  background: linear-gradient(180deg,var(--bg),#071026 120%);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:36px;
+  color:#e6eef8;
+}
+
+.calculator{
+  width:360px;
+  max-width:96vw;
+  background:linear-gradient(180deg,var(--card), rgba(11,18,32,0.85));
+  border-radius:var(--radius);
+  padding:18px;
+  box-shadow: 0 10px 30px rgba(2,6,23,0.6), inset 0 1px 0 rgba(255,255,255,0.02);
+  backdrop-filter: blur(6px) saturate(1.05);
+}
+
+.brand{
+  display:flex;align-items:center;gap:10px;margin-bottom:8px
+}
+.logo{
+  width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#60a5fa);display:flex;align-items:center;justify-content:center;font-weight:700;color:#092024;box-shadow:0 4px 12px rgba(0,0,0,0.45)
+}
+.title{font-size:15px;font-weight:600}
+.subtitle{font-size:12px;color:var(--muted)}
+
+.display{
+  margin-top:8px;
+  background:var(--glass);
+  border-radius:12px;padding:12px 14px;
+  text-align:right;min-height:64px;display:flex;flex-direction:column;justify-content:center;overflow:hidden;
+}
+.expr{color:var(--muted);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.value{font-size:28px;font-weight:700;letter-spacing:0.6px}
+
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+button.key{
+  background:linear-gradient(180deg,#0f1724, #0b1220);
+  border-radius:10px;padding:16px 10px;border:0;color:var(--muted);font-size:16px;font-weight:600;cursor:pointer;box-shadow:0 6px 14px rgba(2,6,23,0.6);
+  transition:transform .08s ease, box-shadow .12s ease, color .08s ease, background-color .12s ease;
+}
+button.key:active{transform:translateY(2px)}
+button.key:hover{color:#fff}
+
+.key.op{background:linear-gradient(180deg,#06213a,#06324d);color:#e6f9ff}
+.key.equal{background:linear-gradient(180deg,#16a34a,#059669);grid-column:span 2;color:#fff}
+.key.clear{background:linear-gradient(180deg,#7c2d5c,#a21caf);color:#fff}
+.key.danger{background:linear-gradient(180deg,#7f1d1d,#b91c1c);color:#fff}
+
+.small{font-size:13px;padding:10px}
+.wide{grid-column:span 2}
+
+/* responsive tweak */
+@media (max-width:420px){
+  .calculator{padding:12px}
+  .value{font-size:24px}
+  button.key{padding:12px;font-size:15px}
+}
+
+  </style>
+</head>
+<body>
+  <main class="calculator" aria-label="Oddiy kalkulyator">
+    <div class="brand">
+      <div class="logo">OK</div>
+      <div>
+        <div class="title">Oddiy Kalkulyator</div>
+        <div class="subtitle">Amaliy mashg'ulot - HTML/CSS/JS</div>
+      </div>
+    </div><section class="display" role="region" aria-live="polite">
+  <div id="expr" class="expr" aria-hidden="true"></div>
+  <div id="value" class="value">0</div>
+</section>
+
+<div class="keys" role="group" aria-label="Kalkulyator tugmalari">
+  <button class="key clear" data-action="clear">AC</button>
+  <button class="key" data-action="back">⌫</button>
+  <button class="key" data-value="%">%</button>
+  <button class="key op" data-value="/">÷</button>
+
+  <button class="key" data-value="7">7</button>
+  <button class="key" data-value="8">8</button>
+  <button class="key" data-value="9">9</button>
+  <button class="key op" data-value="*">X</button>
+
+  <button class="key" data-value="4">4</button>
+  <button class="key" data-value="5">5</button>
+  <button class="key" data-value="6">6</button>
+  <button class="key op" data-value="-">-</button>
+  <button class="key" data-value="1">1</button>
+  <button class="key" data-value="2">2</button>
+  <button class="key" data-value="3">3</button>
+  <button class="key op" data-value="+">+</button>
+
+  <button class="key" data-value="0" style="grid-column:span 2">0</button>
+  <button class="key" data-value=".">.</button>
+  <button class="key equal" data-action="equals">=</button>
+</div>
+
+  </main>  <script>
+    (function(){
+      const exprEl = document.getElementById('expr');
+      const valueEl = document.getElementById('value');
+      const keys = document.querySelectorAll('.key');
+
+      let expr = ''; // keeps internal expression string (using JS operators)
+      let displayExpr = ''; // for human-friendly display (uses × ÷ etc.)
+
+      function updateDisplay(){
+        exprEl.textContent = displayExpr;
+        valueEl.textContent = expr === '' ? '0' : expr;
+      }
+
+      function sanitizeForEval(s){
+        // Replace any accidental unicode minus or division characters with JS operators
+        return s.replace(/X/g,'*').replace(/÷/g,'/').replace(/-/g,'-');
+      }
+
+      function appendValue(v){
+        // prevent multiple dots in a single number
+        if (v === '.'){
+          // find last number fragment
+          const parts = expr.split(/[^0-9.]/);
+          const last = parts[parts.length-1];
+          if (last && last.indexOf('.') !== -1) return; // ignore
+        }
+        // percentage handling: if user presses % we convert current number to /100
+        if (v === '%'){
+          if (expr === '') return;
+          // attach /100 to end of expression
+          expr = `(${expr})/100`;
+          displayExpr = expr;
+          updateDisplay();
+          return;
+        }
+
+        expr += v;
+        displayExpr += v;
+        updateDisplay();
+      }
+
+      function doBack(){
+        if (expr.length === 0) return;
+        expr = expr.slice(0,-1);
+        displayExpr = displayExpr.slice(0,-1);
+        updateDisplay();
+      }
+
+      function doClear(){ expr = ''; displayExpr = ''; updateDisplay(); }
+
+      function doEquals(){
+        if (expr.trim() === '') return;
+        try{
+          // sanitize then evaluate safely
+          const sanitized = sanitizeForEval(expr);
+          // prevent accidental code execution by allowing only numbers and operators
+          if (!/^[-+*/().0-9\s]+$/.test(sanitized)){
+            valueEl.textContent = 'Error';
+            return;
+          }
+          // eslint-disable-next-line no-eval
+          const result = Function('return ('+sanitized+')')();
+          expr = String(result);
+          displayExpr = expr;
+          updateDisplay();
+        }catch(e){
+          valueEl.textContent = 'Error';
+        }
+      }
+
+      keys.forEach(btn=>{
+        btn.addEventListener('click', ()=>{
+          const v = btn.getAttribute('data-value');
+          const action = btn.getAttribute('data-action');
+          if (action === 'clear') return doClear();
+          if (action === 'back') return doBack();
+          if (action === 'equals') return doEquals();
+          if (v) return appendValue(v);
+        });
+      });
+
+      // keyboard support
+      window.addEventListener('keydown', (ev)=>{
+        if (ev.key === 'Enter') { ev.preventDefault(); return doEquals(); }
+        if (ev.key === 'Backspace') { ev.preventDefault(); return doBack(); }
+        if (ev.key === 'Escape') { ev.preventDefault(); return doClear(); }
+        const allowed = '0123456789.+-*/%()';
+        if (allowed.includes(ev.key)){
+          ev.preventDefault();
+          appendValue(ev.key);
+        }
+      });
+
+      // init
+      updateDisplay();
+
+    })();
+  </script></body>
+</html>
